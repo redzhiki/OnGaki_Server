@@ -26,7 +26,19 @@ namespace OnGaki_Server.Controllers
         [Authorize]
         public async Task<ActionResult<ArtistModel>> GetArtist(Guid id, CancellationToken cancellationToken)
         {
-            var result = await _artistService.GetArtistAsync(id, cancellationToken);
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+            var result = await _artistService.GetArtistAsync(id, user, cancellationToken);
             return Ok(result.Value);
         } 
 
@@ -104,7 +116,20 @@ namespace OnGaki_Server.Controllers
         [Authorize]
         public async Task<ActionResult<List<ArtistItemModel>>> SearchArtists(string searchTerm, CancellationToken cancellationToken)
         {
-            var result = await _artistService.SearchArtistAsync(searchTerm, cancellationToken);
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _artistService.SearchArtistAsync(searchTerm, user, cancellationToken);
             if (result == null)
             {
                 return NotFound();
@@ -171,6 +196,111 @@ namespace OnGaki_Server.Controllers
             var cover = result.Value!;
 
             return File(cover.Content, cover.ContentType);
+        }
+    
+        [HttpGet("{id}/follow")]
+        [Authorize]
+        public async Task<ActionResult<bool>> IsFollowed(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _artistService.IsFollowedArtistAsync(id, user, cancellationToken);
+
+            if (result == null)
+            {
+                return NotFound();
+            }
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+
+        [HttpPut("{id}/follow")]
+        [Authorize]
+        public async Task<ActionResult<bool>> AddFollowed(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _artistService.AddFollowArtistAsync(id, user, cancellationToken);
+
+            if (result == null)
+            {
+                return NotFound();
+            }
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+    
+        [HttpDelete("{id}/follow")]
+        [Authorize]
+        public async Task<ActionResult<bool>> DeleteFollowed(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _artistService.DeleteFollowArtistAsync(id, user, cancellationToken);
+
+            if (result == null)
+            {
+                return NotFound();
+            }
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
         }
     }
 }

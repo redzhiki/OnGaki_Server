@@ -101,5 +101,95 @@ namespace OnGaki_Server.Controllers
 
             return Ok(result.Value);
         }
+    
+        [HttpGet("{id:guid}/like")]
+        [Authorize]
+        public async Task<ActionResult<bool>> IsLikedTrack(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _trackService.IsLikedTrackAsync(id, user, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+    
+        [HttpPut("{id:guid}/like")]
+        [Authorize]
+        public async Task<ActionResult<bool>> PutLikeTrack(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _trackService.PutLikeTrackAsync(id, user, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+    
+        [HttpDelete("{id:guid}/like")]
+        [Authorize]
+        public async Task<ActionResult<bool>> DeleteLikeTrack(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _trackService.DeleteLikeTrackAsync(id, user, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
     }
 }

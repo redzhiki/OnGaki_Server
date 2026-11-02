@@ -153,5 +153,95 @@ namespace OnGaki_Server.Controllers
 
             return File(cover.Content, cover.ContentType);
         }
+    
+        [HttpGet("{id}/like")]
+        [Authorize]
+        public async Task<ActionResult<bool>> IsLikedAlbumAsync(Guid id, CancellationToken cancellationToken)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _albumService.IsLikedAlbumAsync(id, user, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+    
+        [HttpPut("{id}/like")]
+        [Authorize]
+        public async Task<ActionResult<bool>> UpdateLikeAlbumAsync(Guid id, CancellationToken cancellationToken)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _albumService.PutLikeAlbumAsync(id, user, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+    
+        [HttpDelete("{id}/like")]
+        [Authorize]
+        public async Task<ActionResult<bool>> UnlikeAlbumAsync(Guid id, CancellationToken cancellationToken)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+            var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _albumService.UnlikeAlbumAsync(id, user, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
     }
 }

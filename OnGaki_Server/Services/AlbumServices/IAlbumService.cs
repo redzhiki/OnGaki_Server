@@ -35,6 +35,24 @@ public interface IAlbumService
         int? size = null,
         CancellationToken cancellationToken = default
     );
+
+    Task<Result<bool>> IsLikedAlbumAsync(
+        Guid albumId,
+        User user,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<Result<bool>> PutLikeAlbumAsync(
+        Guid albumId,
+        User user,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<Result<bool>> UnlikeAlbumAsync(
+        Guid albumId,
+        User user,
+        CancellationToken cancellationToken = default
+    );
 }
 
 public class AlbumService : IAlbumService
@@ -85,6 +103,7 @@ public class AlbumService : IAlbumService
                 AlbumType = a.AlbumType,
                 Published = a.PublishedAt.HasValue ? a.PublishedAt.Value : DateTime.UtcNow,
                 CoverPath = $"/api/albums/{a.Id}/cover",
+                IsLiked = a.UserAlbumLikes.Any((x => x.UserId == user.Id)),
                 Desription = a.Decription,
                 Artists = a.AlbumArtists
                     .OrderBy(artist => artist.Position)
@@ -101,44 +120,6 @@ public class AlbumService : IAlbumService
                         Position = artist.Position
                     })
                     .ToList()
-                // Tracks = a.AlbumTrackSlots
-                //     .OrderBy(track => track.DiscNumber)
-                //     .ThenBy(track => track.TrackNumber)
-                //     .Select(track => new AlbumTrackSlotModel
-                //     {
-                //         Track = new TrackItemModel
-                //         {
-                //             Id = track.Id,
-                //             Title = track.Track != null ? track.Track.Title : track.PlaceholderTitle ?? string.Empty,
-                //             Slug = track.Track != null ? track.Track.Slug : string.Empty,
-                //             DurationMs = track.Track != null
-                //                 ? (track.Track.DurationMs ?? -1)
-                //                 : -1,
-                //             IsExlicit = track.Track != null ? track.Track.IsExlicit : false,
-                //             Artists = track.Track != null ? track.Track.TrackArtists
-                //                 .Select(art => new TrackArtists
-                //                 {
-                //                     Artist = new ArtistItemModel
-                //                     {
-                //                         Id = art.ArtistId,
-                //                         Name = art.Artist.Name,
-                //                         Slug = art.Artist.Slug,
-                //                         AvatarPath = art.Artist.AvatarPath
-                //                     }
-                //                 })
-                //                 .ToList() : new(),
-                //             Album = new AlbumItemModel
-                //             {
-                //                 Id = track.AlbumId,
-                //                 Title = track.Album.Title,
-                //                 Slug = track.Album.Slug,
-                //                 CoverPath = track.Album.CoverPath ?? string.Empty
-                //             }
-                //         },
-                //         DiscNumber = track.DiscNumber,
-                //         TrackNumber = track.TrackNumber
-                //     })
-                //     .ToList()
             })
             .FirstOrDefaultAsync(a => a.Id == Id);
 
@@ -178,6 +159,7 @@ public class AlbumService : IAlbumService
                     Slug = slot.Track.Slug,
                     DurationMs = slot.Track.DurationMs ?? -1,
                     IsExlicit = slot.Track.IsExlicit,
+                    IsLiked = slot.Track.UserTrackLikes.Any((x => x.UserId == user.Id)),
                     Artists = slot.Track.TrackArtists
                         .Select(art => new TrackArtists
                         {
@@ -371,4 +353,82 @@ public class AlbumService : IAlbumService
         }
     }
 
+    public async Task<Result<bool>> IsLikedAlbumAsync(Guid albumId, User user, CancellationToken cancellationToken = default)
+    {
+        
+        var isAvailable = await _albumAvailabilityService.IsAvailableAsync(
+            _db.Albums,
+            albumId,
+            user.CountryCode,
+            DateTime.UtcNow,
+            includeUpcoming: true,
+            cancellationToken
+        );
+
+        if (!isAvailable)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        var isAlbumLiked = await _db.UserAlbumLikes.AnyAsync(
+            x => x.UserId == user.Id && x.AlbumId == albumId,
+            cancellationToken
+        );
+
+        return Result<bool>.Success(isAlbumLiked);
+    }
+
+    public async Task<Result<bool>> PutLikeAlbumAsync(Guid albumId, User user, CancellationToken cancellationToken = default)
+    {
+        
+        var isAvailable = await _albumAvailabilityService.IsAvailableAsync(
+            _db.Albums,
+            albumId,
+            user.CountryCode,
+            DateTime.UtcNow,
+            includeUpcoming: true,
+            cancellationToken
+        );
+
+        if (!isAvailable)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        _db.UserAlbumLikes.Add(new UserAlbumLike
+        {
+            UserId = user.Id,
+            AlbumId = albumId,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> UnlikeAlbumAsync(Guid albumId, User user, CancellationToken cancellationToken = default)
+    {
+        var isAvailable = await _albumAvailabilityService.IsAvailableAsync(
+            _db.Albums,
+            albumId,
+            user.CountryCode,
+            DateTime.UtcNow,
+            includeUpcoming: true,
+            cancellationToken
+        );
+
+        if (!isAvailable)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        await _db.UserAlbumLikes
+            .Where(x => x.UserId == user.Id && x.AlbumId == albumId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        return Result<bool>.Success(false);
+    }
 }

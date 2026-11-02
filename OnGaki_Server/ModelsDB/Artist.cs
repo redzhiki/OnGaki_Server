@@ -40,4 +40,6 @@ public partial class Artist
     public virtual Country? CountryCodeNavigation { get; set; }
 
     public virtual ICollection<TrackArtist> TrackArtists { get; set; } = new List<TrackArtist>();
+
+    public virtual ICollection<UserArtistFollow> UserArtistFollows { get; set; } = new List<UserArtistFollow>();
 }

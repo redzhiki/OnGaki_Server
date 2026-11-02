@@ -16,9 +16,11 @@ public interface IArtistService
 {
     Task<Result<ArtistModel>> GetArtistAsync(
         Guid Id,
+        User user,
         CancellationToken cancellationToken);
     Task<Result<List<ArtistItemModel>>> SearchArtistAsync(
         string searchTerm, 
+        User user,
         CancellationToken cancellationToken);
     Task<Result<List<TrackItemModel>>> GetArtistTracksAsync(
         Guid Id,
@@ -35,6 +37,21 @@ public interface IArtistService
     Task<Result<AlbumCoverResult>> GetHeaderAsync(
         Guid artistId,
         int? size = null,
+        CancellationToken cancellationToken = default
+    );
+    Task<Result<bool>> IsFollowedArtistAsync(
+        Guid artistId,
+        User user,
+        CancellationToken cancellationToken = default
+    );
+    Task<Result<bool>> AddFollowArtistAsync(
+        Guid artistId,
+        User user,
+        CancellationToken cancellationToken = default
+    );
+    Task<Result<bool>> DeleteFollowArtistAsync(
+        Guid artistId,
+        User user,
         CancellationToken cancellationToken = default
     );
 }
@@ -57,7 +74,7 @@ public class ArtistService : IArtistService
         _uploadService = uploadService;
     }
 
-    public async Task<Result<ArtistModel>> GetArtistAsync(Guid Id, CancellationToken cancellationToken)
+    public async Task<Result<ArtistModel>> GetArtistAsync(Guid Id, User user, CancellationToken cancellationToken)
     {
         var artist = await _db.Artists
             .AsNoTracking()
@@ -69,6 +86,7 @@ public class ArtistService : IArtistService
                 Description = a.Description,
                 AvatarPath = a.AvatarPath == null ? string.Empty : $"/api/artists/{a.Id}/avatar",
                 HeaderPath = a.HeaderPath == null ? string.Empty : $"/api/artists/{a.Id}/header",
+                IsFollowed = a.UserArtistFollows.Any((x => x.UserId == user.Id)),
                 VerificationStatus = a.VerificationStatus
             })
             .FirstOrDefaultAsync(a => a.Id == Id);
@@ -99,6 +117,7 @@ public class ArtistService : IArtistService
                 Slug = track.Slug,
                 DurationMs = track.DurationMs ?? -1,
                 IsExlicit = track.IsExlicit,
+                IsLiked = track.UserTrackLikes.Any((x => x.UserId == user.Id)),
                 Artists = track.TrackArtists
                     .Select(art => new TrackArtists
                     {
@@ -158,7 +177,7 @@ public class ArtistService : IArtistService
             .Success(albums);
     }
 
-    public async Task<Result<List<ArtistItemModel>>> SearchArtistAsync(string searchTerm, CancellationToken cancellationToken)
+    public async Task<Result<List<ArtistItemModel>>> SearchArtistAsync(string searchTerm, User user, CancellationToken cancellationToken)
     {
         var artists = await _db.Artists
         .AsNoTracking()
@@ -169,6 +188,7 @@ public class ArtistService : IArtistService
             Name = a.Name,
             Slug = a.Slug,
             AvatarPath = a.AvatarPath == null ? null : $"/api/artists/{a.Id}/avatar",
+            IsFollowed = a.UserArtistFollows.Any((x => x.UserId == user.Id))
         })
         .ToListAsync();
 
@@ -446,5 +466,35 @@ public class ArtistService : IArtistService
             await output.DisposeAsync();
             throw;
         }
+    }
+
+    public async Task<Result<bool>> IsFollowedArtistAsync(Guid artistId, User user, CancellationToken cancellationToken = default)
+    {
+        var isFollowing = await _db.UserArtistFollows.AnyAsync(cancellationToken);
+
+        return Result<bool>.Success(isFollowing);
+    }
+
+    public async Task<Result<bool>> AddFollowArtistAsync(Guid artistId, User user, CancellationToken cancellationToken = default)
+    {
+        _db.UserArtistFollows.Add(new UserArtistFollow
+        {
+            UserId = user.Id,
+            ArtistId = artistId,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> DeleteFollowArtistAsync(Guid artistId, User user, CancellationToken cancellationToken = default)
+    {
+        await _db.UserArtistFollows
+            .Where(x => x.UserId == user.Id && x.ArtistId == artistId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        return Result<bool>.Success(false);
     }
 }

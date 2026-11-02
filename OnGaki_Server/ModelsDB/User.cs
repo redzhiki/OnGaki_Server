@@ -48,4 +48,12 @@ public partial class User
     public virtual ICollection<TrackTag> TrackTags { get; set; } = new List<TrackTag>();
 
     public virtual ICollection<Track> Tracks { get; set; } = new List<Track>();
+
+    public virtual ICollection<UserAlbumLike> UserAlbumLikes { get; set; } = new List<UserAlbumLike>();
+
+    public virtual ICollection<UserArtistFollow> UserArtistFollows { get; set; } = new List<UserArtistFollow>();
+
+    public virtual ICollection<UserTrackLike> UserTrackLikes { get; set; } = new List<UserTrackLike>();
+
+    public virtual ICollection<UserTrackListen> UserTrackListens { get; set; } = new List<UserTrackListen>();
 }

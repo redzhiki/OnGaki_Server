@@ -46,4 +46,8 @@ public partial class Track
     public virtual TrackSource? TrackSource { get; set; }
 
     public virtual ICollection<TrackTag> TrackTags { get; set; } = new List<TrackTag>();
+
+    public virtual ICollection<UserTrackLike> UserTrackLikes { get; set; } = new List<UserTrackLike>();
+
+    public virtual ICollection<UserTrackListen> UserTrackListens { get; set; } = new List<UserTrackListen>();
 }

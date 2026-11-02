@@ -11,6 +11,7 @@ public class ArtistModel
     public string VerificationStatus {get; set;} = null!;
     public string? AvatarPath {get; set;}
     public string? HeaderPath {get; set;}
+    public bool IsFollowed {get; set;}
 }
 
 public class ArtistItemModel
@@ -19,4 +20,5 @@ public class ArtistItemModel
     public string Name {get; set;} = null!;
     public string Slug {get; set;} = null!;
     public string? AvatarPath {get; set;}
+    public bool IsFollowed {get; set;}
 }

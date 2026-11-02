@@ -10,6 +10,7 @@ public class AlbumModel
     public string AlbumType {get; set;} = null!;
     public DateTime Published {get; set;}
     public string CoverPath {get; set;} = null!;
+    public bool IsLiked {get; set;}
     public string? Desription {get; set;}
     public List<AlbumArtistModel> Artists {get; set;} = new();
     public List<AlbumTrackSlotModel> Tracks {get; set;} = new();

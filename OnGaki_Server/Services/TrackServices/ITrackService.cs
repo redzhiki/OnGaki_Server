@@ -11,6 +11,9 @@ public interface ITrackService
     public Task<Result<TrackModel>> GetTrackAsync(Guid id, User user, CancellationToken cancellationToken = default);
     public Task<Result<TrackFileResult>> GetTrackFileAsync(Guid id, User user, CancellationToken cancellationToken = default);
     public Task<Result<List<TrackItemModel>>> SearchTracksAsync(string searchTerm, User user, CancellationToken cancellationToken);
+    public Task<Result<bool>> IsLikedTrackAsync(Guid id, User user, CancellationToken cancellationToken = default);
+    public Task<Result<bool>> PutLikeTrackAsync(Guid id, User user, CancellationToken cancellationToken = default);
+    public Task<Result<bool>> DeleteLikeTrackAsync(Guid id, User user, CancellationToken cancellationToken = default);
 }
 
 public class TrackService : ITrackService
@@ -51,6 +54,7 @@ public class TrackService : ITrackService
                 AudioPath = t.AudioPath,
                 DuraionMs = t.DurationMs ?? 0,
                 IsExlicit = t.IsExlicit,
+                IsLiked = t.UserTrackLikes.Any((x => x.UserId == user.Id)),
                 Artists = t.TrackArtists
                     .OrderBy(a => a.Position)
                     .Select(a => new TrackArtists
@@ -158,6 +162,7 @@ public class TrackService : ITrackService
                 Slug = t.Slug,
                 DurationMs = t.DurationMs ?? -1,
                 IsExlicit = t.IsExlicit,
+                IsLiked = t.UserTrackLikes.Any((x => x.UserId == user.Id)),
                 Artists = t.TrackArtists
                     .OrderBy(a => a.Position)
                     .Select(a => new TrackArtists
@@ -189,5 +194,83 @@ public class TrackService : ITrackService
         
         return Result<List<TrackItemModel>>
             .Success(tracks);
+    }
+
+    public async Task<Result<bool>> IsLikedTrackAsync(Guid id, User user, CancellationToken cancellationToken = default)
+    {
+        var isAvailable = await _availabilityService.IsAvailableAsync(
+            _db.Tracks,
+            id,
+            user.CountryCode,
+            cancellationToken
+        );
+
+        if (!isAvailable)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        var isLiked = await _db.UserTrackLikes
+            .AnyAsync(ult => ult.UserId == user.Id && ult.TrackId == id, cancellationToken);
+        
+        return Result<bool>.Success(isLiked);
+    }
+
+    public async Task<Result<bool>> PutLikeTrackAsync(Guid id, User user, CancellationToken cancellationToken = default)
+    {
+        var isAvailable = await _availabilityService.IsAvailableAsync(
+            _db.Tracks,
+            id,
+            user.CountryCode,
+            cancellationToken
+        );
+
+        if (!isAvailable)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        var like = new UserTrackLike
+        {
+            UserId = user.Id,
+            TrackId = id
+        };
+
+        _db.UserTrackLikes.Add(like);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> DeleteLikeTrackAsync(Guid id, User user, CancellationToken cancellationToken = default)
+    {
+        var isAvailable = await _availabilityService.IsAvailableAsync(
+            _db.Tracks,
+            id,
+            user.CountryCode,
+            cancellationToken
+        );
+
+        if (!isAvailable)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        var like = await _db.UserTrackLikes
+            .FirstOrDefaultAsync(ult => ult.UserId == user.Id && ult.TrackId == id, cancellationToken);
+
+        if (like == null)
+        {
+            return Result<bool>
+                .Failure(404, "Not found");
+        }
+
+        _db.UserTrackLikes.Remove(like);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return Result<bool>.Success(false);
     }
 }

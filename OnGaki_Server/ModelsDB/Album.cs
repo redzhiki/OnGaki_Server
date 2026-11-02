@@ -38,4 +38,6 @@ public partial class Album
     public virtual ICollection<AlbumTrackSlot> AlbumTrackSlots { get; set; } = new List<AlbumTrackSlot>();
 
     public virtual User? CreatedByUser { get; set; }
+
+    public virtual ICollection<UserAlbumLike> UserAlbumLikes { get; set; } = new List<UserAlbumLike>();
 }

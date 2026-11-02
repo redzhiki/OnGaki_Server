@@ -10,6 +10,7 @@ public class TrackModel
     public string AudioPath {get; set;} = null!;
     public int DuraionMs {get; set;} = -1;
     public bool IsExlicit {get; set;}
+    public bool IsLiked {get; set;}
     public List<TrackArtists> Artists {get; set;} = new();
     public AlbumItemModel Album {get; set;} = null!;
 }
@@ -21,6 +22,7 @@ public class TrackItemModel
     public string Slug {get; set;} = null!;
     public int DurationMs {get; set;} = -1;
     public bool IsExlicit {get; set;}
+    public bool IsLiked {get; set;}
     public List<TrackArtists> Artists {get; set;} = new();
     public AlbumItemModel Album {get; set;} = null!;
 }

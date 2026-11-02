@@ -57,9 +57,17 @@ public partial class OnGakiDbContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<UserAlbumLike> UserAlbumLikes { get; set; }
+
+    public virtual DbSet<UserArtistFollow> UserArtistFollows { get; set; }
+
+    public virtual DbSet<UserTrackLike> UserTrackLikes { get; set; }
+
+    public virtual DbSet<UserTrackListen> UserTrackListens { get; set; }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
 #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseNpgsql("Host=100.85.108.64; Port=5432; Database=OnGakiDB; Username=postgres; Password=1245;");
+        => optionsBuilder.UseNpgsql("Host=100.85.108.64;Port=5432;Database=OnGakiDB;Username=postgres;Password=1245;");
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -753,6 +761,126 @@ public partial class OnGakiDbContext : DbContext
                 .HasForeignKey(d => d.RoleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("users_role_id_fkey");
+        });
+
+        modelBuilder.Entity<UserAlbumLike>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.AlbumId }).HasName("user_album_likes_pkey");
+
+            entity.ToTable("user_album_likes");
+
+            entity.HasIndex(e => e.AlbumId, "user_album_likes_album_idx");
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }, "user_album_likes_user_date_idx").IsDescending(false, true);
+
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.AlbumId).HasColumnName("album_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Album).WithMany(p => p.UserAlbumLikes)
+                .HasForeignKey(d => d.AlbumId)
+                .HasConstraintName("user_album_likes_album_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserAlbumLikes)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("user_album_likes_user_id_fkey");
+        });
+
+        modelBuilder.Entity<UserArtistFollow>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.ArtistId }).HasName("user_artist_follows_pkey");
+
+            entity.ToTable("user_artist_follows");
+
+            entity.HasIndex(e => e.ArtistId, "user_artist_follows_artist_idx");
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }, "user_artist_follows_user_date_idx").IsDescending(false, true);
+
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.ArtistId).HasColumnName("artist_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Artist).WithMany(p => p.UserArtistFollows)
+                .HasForeignKey(d => d.ArtistId)
+                .HasConstraintName("user_artist_follows_artist_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserArtistFollows)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("user_artist_follows_user_id_fkey");
+        });
+
+        modelBuilder.Entity<UserTrackLike>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.TrackId }).HasName("user_track_likes_pkey");
+
+            entity.ToTable("user_track_likes");
+
+            entity.HasIndex(e => e.TrackId, "user_track_likes_track_idx");
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }, "user_track_likes_user_date_idx").IsDescending(false, true);
+
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.TrackId).HasColumnName("track_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+
+            entity.HasOne(d => d.Track).WithMany(p => p.UserTrackLikes)
+                .HasForeignKey(d => d.TrackId)
+                .HasConstraintName("user_track_likes_track_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserTrackLikes)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("user_track_likes_user_id_fkey");
+        });
+
+        modelBuilder.Entity<UserTrackListen>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("user_track_listens_pkey");
+
+            entity.ToTable("user_track_listens");
+
+            entity.HasIndex(e => new { e.TrackId, e.StartedAt }, "user_track_listens_track_history_idx").IsDescending(false, true);
+
+            entity.HasIndex(e => new { e.UserId, e.StartedAt }, "user_track_listens_user_history_idx").IsDescending(false, true);
+
+            entity.Property(e => e.Id)
+                .HasDefaultValueSql("gen_random_uuid()")
+                .HasColumnName("id");
+            entity.Property(e => e.Completed)
+                .HasDefaultValue(false)
+                .HasColumnName("completed");
+            entity.Property(e => e.EndedAt).HasColumnName("ended_at");
+            entity.Property(e => e.ListenedMs)
+                .HasDefaultValue(0L)
+                .HasColumnName("listened_ms");
+            entity.Property(e => e.RoyaltyCheckedAt).HasColumnName("royalty_checked_at");
+            entity.Property(e => e.RoyaltyEligible)
+                .HasDefaultValue(false)
+                .HasColumnName("royalty_eligible");
+            entity.Property(e => e.RoyaltyRejectionReason).HasColumnName("royalty_rejection_reason");
+            entity.Property(e => e.StartedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("started_at");
+            entity.Property(e => e.TrackDurationMs).HasColumnName("track_duration_ms");
+            entity.Property(e => e.TrackId).HasColumnName("track_id");
+            entity.Property(e => e.UniqueListenedMs)
+                .HasDefaultValue(0)
+                .HasColumnName("unique_listened_ms");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.Track).WithMany(p => p.UserTrackListens)
+                .HasForeignKey(d => d.TrackId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("user_track_listens_track_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserTrackListens)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("user_track_listens_user_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);

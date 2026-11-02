@@ -31,7 +31,7 @@ public class SearchService : ISearchService
     public async Task<Result<List<SearchResultItem>>> SearchAsync(string query, User user, int limit = 20, CancellationToken cancellationToken = default)
     {
         var albums = await _albumService.SearchAlbumAsync(query, user, cancellationToken);
-        var artists = await _artistService.SearchArtistAsync(query, cancellationToken);
+        var artists = await _artistService.SearchArtistAsync(query, user, cancellationToken);
         var tracks = await _trackService.SearchTracksAsync(query, user, cancellationToken);
 
         var results = new List<SearchResultItem>();
