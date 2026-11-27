@@ -39,6 +39,18 @@ public partial class User
 
     public virtual Country? CountryCodeNavigation { get; set; }
 
+    public virtual ICollection<PlaylistCollaborator> PlaylistCollaboratorAddedByUsers { get; set; } = new List<PlaylistCollaborator>();
+
+    public virtual ICollection<PlaylistCollaborator> PlaylistCollaboratorUsers { get; set; } = new List<PlaylistCollaborator>();
+
+    public virtual ICollection<Playlist> PlaylistCreatedByUsers { get; set; } = new List<Playlist>();
+
+    public virtual ICollection<Playlist> PlaylistOwnerUsers { get; set; } = new List<Playlist>();
+
+    public virtual ICollection<Playlist> PlaylistTargetUsers { get; set; } = new List<Playlist>();
+
+    public virtual ICollection<PlaylistTrack> PlaylistTracks { get; set; } = new List<PlaylistTrack>();
+
     public virtual Role Role { get; set; } = null!;
 
     public virtual ICollection<TrackCountryExclusion> TrackCountryExclusions { get; set; } = new List<TrackCountryExclusion>();
@@ -52,6 +64,8 @@ public partial class User
     public virtual ICollection<UserAlbumLike> UserAlbumLikes { get; set; } = new List<UserAlbumLike>();
 
     public virtual ICollection<UserArtistFollow> UserArtistFollows { get; set; } = new List<UserArtistFollow>();
+
+    public virtual ICollection<UserLibraryItemSetting> UserLibraryItemSettings { get; set; } = new List<UserLibraryItemSetting>();
 
     public virtual ICollection<UserTrackLike> UserTrackLikes { get; set; } = new List<UserTrackLike>();
 

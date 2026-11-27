@@ -35,6 +35,14 @@ public partial class OnGakiDbContext : DbContext
 
     public virtual DbSet<Country> Countries { get; set; }
 
+    public virtual DbSet<ListenSessionState> ListenSessionStates { get; set; }
+
+    public virtual DbSet<Playlist> Playlists { get; set; }
+
+    public virtual DbSet<PlaylistCollaborator> PlaylistCollaborators { get; set; }
+
+    public virtual DbSet<PlaylistTrack> PlaylistTracks { get; set; }
+
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<Tag> Tags { get; set; }
@@ -61,6 +69,8 @@ public partial class OnGakiDbContext : DbContext
 
     public virtual DbSet<UserArtistFollow> UserArtistFollows { get; set; }
 
+    public virtual DbSet<UserLibraryItemSetting> UserLibraryItemSettings { get; set; }
+
     public virtual DbSet<UserTrackLike> UserTrackLikes { get; set; }
 
     public virtual DbSet<UserTrackListen> UserTrackListens { get; set; }
@@ -72,6 +82,10 @@ public partial class OnGakiDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder
+            .HasPostgresEnum("playlist_collaborator_role", new[] { "editor", "viewer" })
+            .HasPostgresEnum("playlist_creation_type", new[] { "manual", "generated" })
+            .HasPostgresEnum("playlist_owner_type", new[] { "user", "ongaki" })
+            .HasPostgresEnum("playlist_visibility", new[] { "public", "unlisted", "private" })
             .HasPostgresExtension("citext")
             .HasPostgresExtension("pgcrypto");
 
@@ -387,6 +401,139 @@ public partial class OnGakiDbContext : DbContext
             entity.Property(e => e.Name)
                 .HasMaxLength(100)
                 .HasColumnName("name");
+        });
+
+        modelBuilder.Entity<ListenSessionState>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("listen_session_state_pkey");
+
+            entity.ToTable("listen_session_state");
+
+            entity.HasIndex(e => e.LastEventAt, "listen_session_state_last_event_idx");
+
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.RangesJson).HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<Playlist>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("playlists_pkey");
+
+            entity.ToTable("playlists");
+
+            entity.HasIndex(e => e.OwnerUserId, "playlists_owner_user_idx").HasFilter("(owner_user_id IS NOT NULL)");
+
+            entity.HasIndex(e => new { e.CreatedAt, e.Id }, "playlists_public_created_idx")
+                .IsDescending(true, false)
+                .HasFilter("(visibility = 'public'::playlist_visibility)");
+
+            entity.HasIndex(e => e.Slug, "playlists_slug_unique").IsUnique();
+
+            entity.HasIndex(e => e.TargetUserId, "playlists_target_user_idx").HasFilter("(target_user_id IS NOT NULL)");
+
+            entity.Property(e => e.Id)
+                .HasDefaultValueSql("gen_random_uuid()")
+                .HasColumnName("id");
+            entity.Property(e => e.CoverPath).HasColumnName("cover_path");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("created_at");
+            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.OwnerUserId).HasColumnName("owner_user_id");
+            entity.Property(e => e.Slug)
+                .HasMaxLength(200)
+                .HasColumnName("slug");
+            entity.Property(e => e.TargetUserId).HasColumnName("target_user_id");
+            entity.Property(e => e.Title)
+                .HasMaxLength(200)
+                .HasColumnName("title");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.Version)
+                .HasDefaultValue(1L)
+                .HasColumnName("version");
+
+            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.PlaylistCreatedByUsers)
+                .HasForeignKey(d => d.CreatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("playlists_created_by_user_id_fkey");
+
+            entity.HasOne(d => d.OwnerUser).WithMany(p => p.PlaylistOwnerUsers)
+                .HasForeignKey(d => d.OwnerUserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("playlists_owner_user_id_fkey");
+
+            entity.HasOne(d => d.TargetUser).WithMany(p => p.PlaylistTargetUsers)
+                .HasForeignKey(d => d.TargetUserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("playlists_target_user_id_fkey");
+        });
+
+        modelBuilder.Entity<PlaylistCollaborator>(entity =>
+        {
+            entity.HasKey(e => new { e.PlaylistId, e.UserId }).HasName("playlist_collaborators_pkey");
+
+            entity.ToTable("playlist_collaborators");
+
+            entity.HasIndex(e => e.UserId, "playlist_collaborators_user_idx");
+
+            entity.Property(e => e.PlaylistId).HasColumnName("playlist_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.AddedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("added_at");
+            entity.Property(e => e.AddedByUserId).HasColumnName("added_by_user_id");
+
+            entity.HasOne(d => d.AddedByUser).WithMany(p => p.PlaylistCollaboratorAddedByUsers)
+                .HasForeignKey(d => d.AddedByUserId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("playlist_collaborators_added_by_user_id_fkey");
+
+            entity.HasOne(d => d.Playlist).WithMany(p => p.PlaylistCollaborators)
+                .HasForeignKey(d => d.PlaylistId)
+                .HasConstraintName("playlist_collaborators_playlist_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.PlaylistCollaboratorUsers)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("playlist_collaborators_user_id_fkey");
+        });
+
+        modelBuilder.Entity<PlaylistTrack>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("playlist_tracks_pkey");
+
+            entity.ToTable("playlist_tracks");
+
+            entity.HasIndex(e => new { e.PlaylistId, e.Position }, "playlist_tracks_position_unique").IsUnique();
+
+            entity.HasIndex(e => e.TrackId, "playlist_tracks_track_idx");
+
+            entity.Property(e => e.Id)
+                .HasDefaultValueSql("gen_random_uuid()")
+                .HasColumnName("id");
+            entity.Property(e => e.AddedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("added_at");
+            entity.Property(e => e.AddedByUserId).HasColumnName("added_by_user_id");
+            entity.Property(e => e.PlaylistId).HasColumnName("playlist_id");
+            entity.Property(e => e.Position).HasColumnName("position");
+            entity.Property(e => e.TrackId).HasColumnName("track_id");
+
+            entity.HasOne(d => d.AddedByUser).WithMany(p => p.PlaylistTracks)
+                .HasForeignKey(d => d.AddedByUserId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("playlist_tracks_added_by_user_id_fkey");
+
+            entity.HasOne(d => d.Playlist).WithMany(p => p.PlaylistTracks)
+                .HasForeignKey(d => d.PlaylistId)
+                .HasConstraintName("playlist_tracks_playlist_id_fkey");
+
+            entity.HasOne(d => d.Track).WithMany(p => p.PlaylistTracks)
+                .HasForeignKey(d => d.TrackId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("playlist_tracks_track_id_fkey");
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -811,6 +958,28 @@ public partial class OnGakiDbContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.UserArtistFollows)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("user_artist_follows_user_id_fkey");
+        });
+
+        modelBuilder.Entity<UserLibraryItemSetting>(entity =>
+        {
+            entity.HasKey(e => new { e.UserId, e.ItemType, e.ItemId }).HasName("pk_user_library_item_settings");
+
+            entity.ToTable("user_library_item_settings");
+
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.ItemType)
+                .HasMaxLength(20)
+                .HasColumnName("item_type");
+            entity.Property(e => e.ItemId).HasColumnName("item_id");
+            entity.Property(e => e.IsPinned)
+                .HasDefaultValue(false)
+                .HasColumnName("is_pinned");
+            entity.Property(e => e.LastOpenedAt).HasColumnName("last_opened_at");
+            entity.Property(e => e.Position).HasColumnName("position");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserLibraryItemSettings)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("fk_user_library_item_settings_user");
         });
 
         modelBuilder.Entity<UserTrackLike>(entity =>

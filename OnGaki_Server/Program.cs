@@ -5,16 +5,23 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using OnGaki_Server.ModelsDB;
 using OnGaki_Server.Services;
+using OnGaki_Server.Services.AIAgentServices;
 using OnGaki_Server.Services.AlbumServices;
 using OnGaki_Server.Services.ArtistService;
 using OnGaki_Server.Services.AuthServices;
+using OnGaki_Server.Services.HomeDashServices;
+using OnGaki_Server.Services.ListenServices;
 using OnGaki_Server.Services.SearchServices;
 using OnGaki_Server.Services.TrackServices;
+using OnGaki_Server.Services.UserServices;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+
+
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 
 //auth
 builder.Services.AddScoped<AccountService>();
@@ -33,9 +40,27 @@ builder.Services.AddScoped<IArtistService, ArtistService>();
 //track
 builder.Services.AddScoped<TrackAvailabilityService>();
 builder.Services.AddScoped<ITrackService, TrackService>();
+    //Listen
+builder.Services.AddScoped<ListenService>();
 
 //search
 builder.Services.AddScoped<ISearchService, SearchService>();
+
+// Local AI agent: converts natural language to a track search phrase.
+builder.Services.Configure<LocalLlmOptions>(
+    builder.Configuration.GetSection("LocalLlm"));
+
+builder.Services.AddHttpClient<IAIAgentService, AIAgentService>((services, client) =>
+{
+    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalLlmOptions>>().Value;
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
+
+//user
+builder.Services.AddScoped<IUserService, UserService>();
+
+//home dash
+builder.Services.AddScoped<IHomeDashService, HomeDashService>();
 
 //db
 builder.Services.AddDbContext<OnGakiDbContext>();

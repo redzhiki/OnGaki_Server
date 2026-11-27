@@ -102,8 +102,10 @@ public class AlbumService : IAlbumService
                 Slug = a.Slug,
                 AlbumType = a.AlbumType,
                 Published = a.PublishedAt.HasValue ? a.PublishedAt.Value : DateTime.UtcNow,
+                VisibleFrom = a.VisibleFrom,
                 CoverPath = $"/api/albums/{a.Id}/cover",
                 IsLiked = a.UserAlbumLikes.Any((x => x.UserId == user.Id)),
+                IsUpcoming = a.VisibleFrom.HasValue && a.RealeseAt > DateTime.UtcNow,
                 Desription = a.Decription,
                 Artists = a.AlbumArtists
                     .OrderBy(artist => artist.Position)
@@ -144,8 +146,8 @@ public class AlbumService : IAlbumService
         var query = _db.AlbumTrackSlots
             .AsNoTracking()
             .Where(slot => slot.AlbumId == id)
-            .Where(slot => slot.TrackId != null &&
-                availableTracks.Any(track => track.Id == slot.TrackId))
+            // .Where(slot => slot.TrackId != null &&
+            //     availableTracks.Any(track => track.Id == slot.TrackId))
             .OrderBy(slot => slot.DiscNumber)
             .ThenBy(slot => slot.TrackNumber);
 
@@ -154,6 +156,15 @@ public class AlbumService : IAlbumService
             {
                 Track = new TrackItemModel
                 {
+#if DEBUG
+                    Id = slot.Track == null ? Guid.Empty : slot.Track.Id,
+                    Title = slot.Track == null ? (slot.PlaceholderTitle == null ? $"Track №{slot.TrackNumber}" : slot.PlaceholderTitle) : slot.Track.Title,
+                    Slug = slot.Track == null ? "" : slot.Track.Slug,
+                    DurationMs = slot.Track == null ? 0 : slot.Track.DurationMs ?? -1,
+                    IsExlicit = slot.Track == null ? false : slot.Track.IsExlicit,
+                    IsLiked = slot.Track == null ? false : slot.Track.UserTrackLikes.Any((x => x.UserId == user.Id)),
+                    Artists = slot.Track == null ? new List<TrackArtists>() : slot.Track.TrackArtists
+#else
                     Id = slot.Track.Id,
                     Title = slot.Track.Title,
                     Slug = slot.Track.Slug,
@@ -161,6 +172,7 @@ public class AlbumService : IAlbumService
                     IsExlicit = slot.Track.IsExlicit,
                     IsLiked = slot.Track.UserTrackLikes.Any((x => x.UserId == user.Id)),
                     Artists = slot.Track.TrackArtists
+#endif
                         .Select(art => new TrackArtists
                         {
                             Artist = new ArtistItemModel
@@ -181,6 +193,7 @@ public class AlbumService : IAlbumService
                         CoverPath = slot.Album.CoverPath ?? string.Empty
                     }
                 },
+                IsAvailable = slot.Track != null && (slot.IsVisibleBeforeRelease == true ? slot.VisibleFrom < DateTime.UtcNow : slot.Track.Status == "published"),
                 DiscNumber = slot.DiscNumber,
                 TrackNumber = slot.TrackNumber
             })

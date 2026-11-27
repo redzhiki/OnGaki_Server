@@ -33,6 +33,8 @@ public partial class Track
 
     public virtual User? CreatedByUser { get; set; }
 
+    public virtual ICollection<PlaylistTrack> PlaylistTracks { get; set; } = new List<PlaylistTrack>();
+
     public virtual ICollection<TrackArtist> TrackArtists { get; set; } = new List<TrackArtist>();
 
     public virtual TrackAudioFeature? TrackAudioFeature { get; set; }

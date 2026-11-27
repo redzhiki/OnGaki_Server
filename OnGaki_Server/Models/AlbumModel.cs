@@ -9,8 +9,10 @@ public class AlbumModel
     public string Slug {get; set;} = null!;
     public string AlbumType {get; set;} = null!;
     public DateTime Published {get; set;}
+    public DateTime? VisibleFrom {get; set;}
     public string CoverPath {get; set;} = null!;
     public bool IsLiked {get; set;}
+    public bool IsUpcoming {get; set;}
     public string? Desription {get; set;}
     public List<AlbumArtistModel> Artists {get; set;} = new();
     public List<AlbumTrackSlotModel> Tracks {get; set;} = new();
@@ -19,6 +21,7 @@ public class AlbumModel
 public class AlbumTrackSlotModel
 {
     public TrackItemModel Track {get; set;} = null!;
+    public bool IsAvailable {get; set;}
     public int DiscNumber { get; set; }
     public int TrackNumber { get; set; }
 }

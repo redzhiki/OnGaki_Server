@@ -22,9 +22,9 @@ public sealed class TrackAvailabilityService
 
         return tracks.Where(track =>
 
-            track.Status == "published"
+            //track.Status == "published"
 
-            &&
+            //&&
 
             !track.TrackCountryExclusions.Any(
                 exlucion => exlucion.CountryCode == country
