@@ -22,9 +22,14 @@ public sealed class TrackAvailabilityService
 
         return tracks.Where(track =>
 
-            //track.Status == "published"
+            track.Status == "published"
 
-            //&&
+            &&
+
+            track.AlbumTrackSlots.Any(ats => ats.Track == track) == false ? false : track.AlbumTrackSlots.Where(ats => ats.Track == track)
+                .FirstOrDefault().Album.RealeseAt <= DateTime.UtcNow
+
+            &&
 
             !track.TrackCountryExclusions.Any(
                 exlucion => exlucion.CountryCode == country

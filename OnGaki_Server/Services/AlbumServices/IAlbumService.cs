@@ -222,12 +222,12 @@ public class AlbumService : IAlbumService
             Title = a.Title,
             Slug = a.Slug,
             AlbumType = a.AlbumType,
-            CoverPath = $"/api/albums/{a.Id}/cover?size=320"
+            CoverPath = $"/api/albums/{a.Id}/cover"
         })
         .ToListAsync(cancellationToken);
 
         if (albums == null)
-            return Result<List<AlbumItemModel>>.Failure(404, "Albums din't founded");
+            return Result<List<AlbumItemModel>>.Failure(404, "Albums didn't founded");
 
         return Result<List<AlbumItemModel>>.Success(albums);
     }

@@ -22,7 +22,7 @@ public interface IArtistService
         string searchTerm, 
         User user,
         CancellationToken cancellationToken);
-    Task<Result<List<TrackItemModel>>> GetArtistTracksAsync(
+    Task<Result<List<ArtistTrackItemModel>>> GetArtistTracksAsync(
         Guid Id,
         User user,
         CancellationToken cancellationToken);
@@ -87,7 +87,17 @@ public class ArtistService : IArtistService
                 AvatarPath = a.AvatarPath == null ? string.Empty : $"/api/artists/{a.Id}/avatar",
                 HeaderPath = a.HeaderPath == null ? string.Empty : $"/api/artists/{a.Id}/header",
                 IsFollowed = a.UserArtistFollows.Any((x => x.UserId == user.Id)),
-                VerificationStatus = a.VerificationStatus
+                VerificationStatus = a.VerificationStatus,
+                ListenersPerMonthCount = a.TrackArtists
+                    .SelectMany(ta => ta.Track.UserTrackListens)
+                    .Where(utp => utp.StartedAt >= DateTime.UtcNow.AddMonths(-1) 
+                        && utp.ListenedMs >= 30000
+                        && utp.RoyaltyEligible == true)
+                    .Count(),
+                FollowersCount = a.UserArtistFollows
+                    .Where(af => af.Artist == a)
+                    .Count()
+                    
             })
             .FirstOrDefaultAsync(a => a.Id == Id);
 
@@ -103,52 +113,58 @@ public class ArtistService : IArtistService
 
     }
     
-    public async Task<Result<List<TrackItemModel>>> GetArtistTracksAsync(Guid Id, User user, CancellationToken cancellationToken)
+    public async Task<Result<List<ArtistTrackItemModel>>> GetArtistTracksAsync(Guid Id, User user, CancellationToken cancellationToken)
     {
         var query = _db.Tracks
             .AsNoTracking()
             .Where(track => track.TrackArtists.Any(a => a.Artist.Id == Id));
 
         var tracks = await _trackAvailability.Filter(query, user.CountryCode)
-            .Select(track => new TrackItemModel
+            .Select(track => new ArtistTrackItemModel
             {
-                Id = track.Id,
-                Title = track.Title,
-                Slug = track.Slug,
-                DurationMs = track.DurationMs ?? -1,
-                IsExlicit = track.IsExlicit,
-                IsLiked = track.UserTrackLikes.Any((x => x.UserId == user.Id)),
-                Artists = track.TrackArtists
-                    .Select(art => new TrackArtists
-                    {
-                        Artist = new ArtistItemModel
+                Track = (new TrackItemModel
+                {
+                    Id = track.Id,
+                    Title = track.Title,
+                    Slug = track.Slug,
+                    DurationMs = track.DurationMs ?? -1,
+                    IsExlicit = track.IsExlicit,
+                    IsLiked = track.UserTrackLikes.Any((x => x.UserId == user.Id)),
+                    Artists = track.TrackArtists
+                        .Select(art => new TrackArtists
                         {
-                            Id = art.ArtistId,
-                            Name = art.Artist.Name,
-                            Slug = art.Artist.Slug,
-                            AvatarPath = art.Artist.AvatarPath
-                        }
-                    })
-                    .ToList(),
-                Album = track.AlbumTrackSlots
-                    .OrderBy(slot => slot.AlbumId)
-                    .Select(slot => new AlbumItemModel
-                    {
-                        Id = slot.Album.Id,
-                        Title = slot.Album.Title,
-                        Slug = slot.Album.Slug,
-                        AlbumType = slot.Album.AlbumType,
-                        CoverPath = $"/api/albums/{slot.Album.Id}/cover?size=120"
-                    })
-                    .FirstOrDefault() ?? new AlbumItemModel()
+                            Artist = new ArtistItemModel
+                            {
+                                Id = art.ArtistId,
+                                Name = art.Artist.Name,
+                                Slug = art.Artist.Slug,
+                                AvatarPath = art.Artist.AvatarPath
+                            }
+                        })
+                        .ToList(),
+                    Album = track.AlbumTrackSlots
+                        .OrderBy(a => a.Album.AlbumType)
+                        .Select(slot => new AlbumItemModel
+                        {
+                            Id = slot.Album.Id,
+                            Title = slot.Album.Title,
+                            Slug = slot.Album.Slug,
+                            AlbumType = slot.Album.AlbumType,
+                            CoverPath = $"/api/albums/{slot.Album.Id}/cover"
+                        })
+                        .FirstOrDefault() ?? new AlbumItemModel()
+                }),
+                ListingCount = track.UserTrackListens.Where(utl => utl.RoyaltyEligible == true).Count()
             })
+            .OrderByDescending(t => t.ListingCount)
+            .Take(10)
             .ToListAsync();
 
         if (tracks == null)
-            return Result<List<TrackItemModel>>
+            return Result<List<ArtistTrackItemModel>>
                 .Failure(404, "Tracks artists didn't found");
         
-        return Result<List<TrackItemModel>>.Success(tracks);
+        return Result<List<ArtistTrackItemModel>>.Success(tracks);
     }
 
     public async Task<Result<List<AlbumItemModel>>> GetArtistAlbumsAsync(Guid Id, User user, CancellationToken cancellationToken)
@@ -159,6 +175,7 @@ public class ArtistService : IArtistService
             user.CountryCode,
             DateTime.UtcNow, 
             true)
+            .OrderByDescending(a => a.RealeseAt)
             .Select(a => new AlbumItemModel
             {
                 Id = a.Id,

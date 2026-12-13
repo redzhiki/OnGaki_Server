@@ -24,6 +24,7 @@ public class AlbumTrackSlotModel
     public bool IsAvailable {get; set;}
     public int DiscNumber { get; set; }
     public int TrackNumber { get; set; }
+    public long ListingCount {get; set;}
 }
 
 public class AlbumItemModel

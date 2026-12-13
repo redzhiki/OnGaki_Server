@@ -10,8 +10,14 @@ namespace OnGaki_Server.Services.UserServices;
 
 public interface IUserService
 {
-    Task<Result<List<LibraryItemModel>>> GetUserLibraryAsync(User user, CancellationToken cancellationToken);
+    Task<Result<List<LibraryItemModel>>> GetUserLibraryAsync(User user,
+        bool includePlaylists = true,
+        bool includeArtists = true,
+        bool includeReleases = true,
+        CancellationToken cancellationToken = default);
+    Task<Result<PlaylistModel>> GetLikedTracksPlaylistAsync(User user, CancellationToken cancellationToken);
     Task<Result<List<TrackItemPlaylistModel>>> GetUserLikedTracks(User user, CancellationToken cancellationToken);
+    Task<Result<PlaylistModel>> GetRecentListenTracks(User user, CancellationToken cancellationToken);
     Task<Result<List<TrackItemPlaylistModel>>> GetUserRecentListenTracks(User user, CancellationToken cancellationToken);
     
 }
@@ -31,9 +37,54 @@ public class UserService : IUserService
         _trackAvailabilityService = trackAvailabilityService;
     }
 
+    public async Task<Result<PlaylistModel>> GetLikedTracksPlaylistAsync(User user, CancellationToken cancellationToken)
+    {
+        var playlist = new PlaylistModel
+        {
+            Id = Guid.Empty,
+            PlaylistType = "auto_generated",
+            IsUserOwner = true,
+            IsUserCollaborated = false,
+            Title = "liked_tracks",
+            Description = "liked_tracks_description",
+            Slug = "liked_tracks",
+            CoverPath = "/images/liked_song_image.png",
+            Users = null,
+            CreatedAt = _db.Users.FirstOrDefault(u => u.Id == user.Id)?.CreatedAt ?? DateTime.UtcNow,
+            UpdatedAt = _db.UserTrackLikes
+                .OrderByDescending(u => u.CreatedAt)
+                .FirstOrDefault(u => u.UserId == user.Id)?.CreatedAt ?? DateTime.UtcNow
+        };
+
+        return Result<PlaylistModel>.Success(playlist);
+    }
+
+    public async Task<Result<PlaylistModel>> GetRecentListenTracks(User user, CancellationToken cancellationToken)
+    {
+        var playlist = new PlaylistModel
+        {
+            Id = Guid.Empty,
+            PlaylistType = "auto_generated",
+            IsUserOwner = true,
+            IsUserCollaborated = false,
+            Title = "recent_listen",
+            Description = "recent_listen_descripton",
+            Slug = "recent_listen",
+            CoverPath = "/images/playback_history.png",
+            Users = null,
+            CreatedAt = _db.Users.FirstOrDefault(u => u.Id == user.Id)?.CreatedAt ?? DateTime.UtcNow,
+            UpdatedAt = _db.UserTrackLikes.LastOrDefault(u => u.UserId == user.Id)?.CreatedAt ?? DateTime.UtcNow
+        };
+
+        return Result<PlaylistModel>.Success(playlist);
+    }
+
     public async Task<Result<List<LibraryItemModel>>> GetUserLibraryAsync(
-    User user,
-    CancellationToken cancellationToken)
+        User user,
+        bool includePlaylists = true,
+        bool includeArtists = true,
+        bool includeRelease = true,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(user.CountryCode))
         {
@@ -41,6 +92,9 @@ public class UserService : IUserService
                 400,
                 "Не указана страна пользователя.");
         }
+
+        
+        IQueryable<LibraryItemModel>? albums = null;
 
         // Доступные релизы. Пока только строим запрос.
         var availableAlbums = _albumAvailabilityService.Filter(
@@ -58,7 +112,7 @@ public class UserService : IUserService
                     x.ItemType == "single" || 
                     x.ItemType == "compilation"));
 
-        var albums = _db.UserAlbumLikes
+        albums = _db.UserAlbumLikes
             .AsNoTracking()
             .Where(x => x.UserId == user.Id)
 
@@ -110,60 +164,64 @@ public class UserService : IUserService
                         : settings.LastOpenedAt
                 });
 
-            var qeuryArtists = _db.Artists
-                .AsNoTracking();
+        IQueryable<LibraryItemModel>? artists = null;
 
-            var artistSettings = _db.UserLibraryItemSettings
-                .AsNoTracking()
-                .Where(x => x.UserId == user.Id
-                    && x.ItemType == "track");
+        var qeuryArtists = _db.Artists
+            .AsNoTracking();
+
+        var artistSettings = _db.UserLibraryItemSettings
+            .AsNoTracking()
+            .Where(x => x.UserId == user.Id
+                && x.ItemType == "track");
             
-            var artists = _db.UserArtistFollows
-                .AsNoTracking()
-                .Where(x => x.UserId == user.Id)
-                .Join(
-                    qeuryArtists,
-                    like => like.ArtistId,
-                    artist => artist.Id,
-                    (like, artist) => new
-                    {
-                        Artist = artist,
-                        AddedAt = like.CreatedAt
-                    })
-                .GroupJoin(
-                    artistSettings,
-                    item => item.Artist.Id,
-                    settings => settings.ItemId,
-                    (item, settings) => new
-                    {
-                        item.Artist,
-                        item.AddedAt,
-                        Settings = settings
-                    }
-                )
-                .SelectMany(
-                    x => x.Settings.DefaultIfEmpty(),
-                    (x, settings) => new LibraryItemModel
-                    {
-                        ItemType = "artist",
-                        ItemId = x.Artist.Id,
-                        Title = x.Artist.Name,
-                        AddedAt = x.AddedAt,
-                        ImageUrl = x.Artist.AvatarPath,
+        artists = _db.UserArtistFollows
+            .AsNoTracking()
+            .Where(x => x.UserId == user.Id)
+            .Join(
+                qeuryArtists,
+                like => like.ArtistId,
+                artist => artist.Id,
+                (like, artist) => new
+                {
+                    Artist = artist,
+                    AddedAt = like.CreatedAt
+                })
+            .GroupJoin(
+                artistSettings,
+                item => item.Artist.Id,
+                settings => settings.ItemId,
+                (item, settings) => new
+                {
+                    item.Artist,
+                    item.AddedAt,
+                    Settings = settings
+                }
+            )
+            .SelectMany(
+                x => x.Settings.DefaultIfEmpty(),
+                (x, settings) => new LibraryItemModel
+                {
+                    ItemType = "artist",
+                    ItemId = x.Artist.Id,
+                    Title = x.Artist.Name,
+                    AddedAt = x.AddedAt,
+                    ImageUrl = x.Artist.AvatarPath,
 
-                        IsPinned = settings == null
-                            ? false
-                            : settings.IsPinned,
+                    IsPinned = settings == null
+                        ? false
+                        : settings.IsPinned,
 
-                        Position = settings == null
-                            ? (int?)null
-                            : settings.Position,
+                    Position = settings == null
+                        ? (int?)null
+                        : settings.Position,
 
-                        LastOpenedAt = settings == null
-                            ? (DateTime?)null
-                            : settings.LastOpenedAt
-                    }
-                );
+                    LastOpenedAt = settings == null
+                        ? (DateTime?)null
+                        : settings.LastOpenedAt
+                }
+            );
+            
+        
         var library = albums.Concat(artists);
 
         var items = await library
@@ -173,6 +231,7 @@ public class UserService : IUserService
             .ThenBy(x => x.ItemId)
             .ToListAsync(cancellationToken);
 
+        
         items.Insert(0, new LibraryItemModel
         {
             ItemType = "liked_tracks",
@@ -193,7 +252,25 @@ public class UserService : IUserService
             IsPinned = true
         });
 
-        return Result<List<LibraryItemModel>>.Success(items);
+        var allowedTypes = new HashSet<string>();
+
+        if (includeRelease) 
+        {
+            allowedTypes.Add("single");
+            allowedTypes.Add("album");
+        }
+        if (includeArtists) allowedTypes.Add("artist");
+        if (includePlaylists) 
+        {
+            allowedTypes.Add("playlist");
+            allowedTypes.Add("recent_listen");
+            allowedTypes.Add("liked_tracks");
+        }
+
+        var filtered = items.Where(i => allowedTypes.Contains(i.ItemType))
+            .ToList();
+
+        return Result<List<LibraryItemModel>>.Success(filtered);
     }
 
     public async Task<Result<List<TrackItemPlaylistModel>>> GetUserLikedTracks(User user, CancellationToken cancellationToken)
@@ -254,7 +331,7 @@ public class UserService : IUserService
                                 Title = slot.Album.Title,
                                 Slug = slot.Album.Slug,
                                 AlbumType = slot.Album.AlbumType,
-                                CoverPath = $"/api/albums/{slot.Album.Id}/cover?size=120"
+                                CoverPath = $"/api/albums/{slot.Album.Id}/cover"
                             })
                             .FirstOrDefault() ?? new AlbumItemModel()
                     }
@@ -324,7 +401,7 @@ public class UserService : IUserService
                                 Title = slot.Album.Title,
                                 Slug = slot.Album.Slug,
                                 AlbumType = slot.Album.AlbumType,
-                                CoverPath = $"/api/albums/{slot.Album.Id}/cover?size=120"
+                                CoverPath = $"/api/albums/{slot.Album.Id}/cover"
                             })
                             .FirstOrDefault() ?? new AlbumItemModel()
                     }

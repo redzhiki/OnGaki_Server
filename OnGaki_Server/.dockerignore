@@ -1,0 +1,7 @@
+bin/
+obj/
+published/
+.vs/
+.env
+.env.*
+!.env.example

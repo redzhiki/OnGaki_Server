@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="../../../PyCharmMiscProject/Computer_Club/ComputerClubServer/ComputerClubServer.csproj" />
   <Project Path="OnGaki_Server/OnGaki_Server.csproj" />
 </Solution>

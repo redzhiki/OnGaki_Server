@@ -23,7 +23,40 @@ namespace OnGaki_Server.Controllers
 
         [HttpGet("libary")]
         [Authorize]
-        public async Task<ActionResult<List<LibraryItemModel>>> GetUserLibary(CancellationToken cancellationToken = default)
+        public async Task<ActionResult<List<LibraryItemModel>>> GetUserLibary(CancellationToken cancellationToken = default,
+            bool includeArtists = true,
+            bool includePlaylists = true,
+            bool includeReleases = true)
+        {
+            if (!Guid.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out var userId
+            ))
+            {
+                return Challenge();
+            }
+             var user = await _db.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+            
+            var result = await _userService.GetUserLibraryAsync(user, includePlaylists, includeArtists, includeReleases, cancellationToken);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(
+                    result.CodeError ?? StatusCodes.Status500InternalServerError,
+                    new {message = result.Message}
+                );
+            }
+
+            return Ok(result.Value);
+        }
+
+        [HttpGet("liked_tracks")]
+        [Authorize]
+        public async Task<ActionResult<PlaylistModel>> GetLikedTracksPlaylist(CancellationToken cancellationToken = default)
         {
             if (!Guid.TryParse(
                 User.FindFirstValue(ClaimTypes.NameIdentifier),
@@ -38,7 +71,7 @@ namespace OnGaki_Server.Controllers
                 return Unauthorized();
             }
             
-            var result = await _userService.GetUserLibraryAsync(user, cancellationToken);
+            var result = await _userService.GetLikedTracksPlaylistAsync(user, cancellationToken);
 
             if (!result.IsSuccess)
             {
@@ -51,7 +84,7 @@ namespace OnGaki_Server.Controllers
             return Ok(result.Value);
         }
 
-        [HttpGet("liked_tracks")]
+        [HttpGet("liked_tracks/tracks")]
         [Authorize]
         public async Task<ActionResult<List<TrackItemPlaylistModel>>> GetUserLikedTracks(CancellationToken cancellationToken = default)
         {
@@ -81,7 +114,7 @@ namespace OnGaki_Server.Controllers
             return Ok(result.Value);
         }
 
-        [HttpGet("recent_listened")]
+        [HttpGet("recent_listened/tracks")]
         [Authorize]
         public async Task<ActionResult<List<TrackItemPlaylistModel>>> GetUserRecentListenTacks(CancellationToken cancellationToken = default)
         {

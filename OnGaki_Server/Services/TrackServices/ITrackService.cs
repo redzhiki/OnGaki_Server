@@ -71,6 +71,7 @@ public class TrackService : ITrackService
                     })
                     .ToList(),
                 Album = t.AlbumTrackSlots.Where(a => a.TrackId == t.Id)
+                    .OrderBy(a => a.Album.AlbumType)
                     .Select(a => new AlbumItemModel
                     {
                         Id = a.AlbumId,
@@ -186,7 +187,7 @@ public class TrackService : ITrackService
                         Title = slot.Album.Title,
                         Slug = slot.Album.Slug,
                         AlbumType = slot.Album.AlbumType,
-                        CoverPath = $"/api/albums/{slot.Album.Id}/cover?size=120"
+                        CoverPath = $"/api/albums/{slot.Album.Id}/cover"
                     })
                     .FirstOrDefault() ?? new AlbumItemModel()
             })

@@ -7,7 +7,7 @@ using OnGaki_Server.ModelsDB;
 
 namespace OnGaki_Server.Services.AuthServices;
 
-public class AccountService(JwtService jwtService)
+public class AccountService(JwtService jwtService, OnGakiDbContext db)
 {
     public async Task<bool> Register(RegisterUserRequest request)
     {
@@ -25,53 +25,44 @@ public class AccountService(JwtService jwtService)
         var passwordHasher = new PasswordHasher<User>().HashPassword(account, request.Password);
         account.PasswordHash = passwordHasher;
 
-        using (OnGakiDbContext db = new OnGakiDbContext())
+        try
         {
-            try
-            {
-                db.Add(account);
-                db.SaveChanges();
-                Console.WriteLine("User registrated");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Error registration on server: {ex}");
-                return false;
-            }
+            db.Add(account);
+            await db.SaveChangesAsync();
+            Console.WriteLine("User registrated");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Error registration on server: {ex}");
         }
     }
 
     public async Task<string> Login(string Email, string Password)
     {
-        using (OnGakiDbContext db = new OnGakiDbContext())
+        try
         {
-            try
+            User userLogin = await db.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Email == Email);
+            if (userLogin == null)
             {
-                User userLogin = await db.Users
-                    .Include(u => u.Role)
-                    .FirstOrDefaultAsync(u => u.Email == Email);
-                if (userLogin == null)
-                {
-                    throw new Exception("Not founded");
-                }
-
-                var result = new PasswordHasher<User>()
-                    .VerifyHashedPassword(userLogin, userLogin.PasswordHash, Password);
-
-                if (result == PasswordVerificationResult.Success)
-                {
-                    return jwtService.GenerateToken(userLogin);
-                }
-                else
-                {
-                    throw new Exception("Unauthorized");
-                }
+                throw new Exception("Not founded");
             }
-            catch (Exception ex)
+
+            var result = new PasswordHasher<User>()
+                .VerifyHashedPassword(userLogin, userLogin.PasswordHash, Password);
+
+            if (result == PasswordVerificationResult.Success)
             {
-                throw new Exception($"{ex.Message}");
+                return jwtService.GenerateToken(userLogin);
             }
+
+            throw new Exception("Unauthorized");
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"{ex.Message}");
         }
     }
 

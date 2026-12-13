@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using OnGaki_Server.ModelsDB;
@@ -14,6 +15,8 @@ using OnGaki_Server.Services.ListenServices;
 using OnGaki_Server.Services.SearchServices;
 using OnGaki_Server.Services.TrackServices;
 using OnGaki_Server.Services.UserServices;
+using Microsoft.Extensions.AI;
+using OllamaSharp;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,15 +49,13 @@ builder.Services.AddScoped<ListenService>();
 //search
 builder.Services.AddScoped<ISearchService, SearchService>();
 
-// Local AI agent: converts natural language to a track search phrase.
-builder.Services.Configure<LocalLlmOptions>(
-    builder.Configuration.GetSection("LocalLlm"));
+// Local AI agent
+builder.Services.AddChatClient(new OllamaApiClient(new Uri("http://100.85.108.64:11434"), "qwen3.5:4b"))
+    .UseFunctionInvocation()
+    .Build();
 
-builder.Services.AddHttpClient<IAIAgentService, AIAgentService>((services, client) =>
-{
-    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalLlmOptions>>().Value;
-    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-});
+//builder.Services.AddScoped<AITools>();
+builder.Services.AddScoped<AiToolsService>();
 
 //user
 builder.Services.AddScoped<IUserService, UserService>();
@@ -63,7 +64,12 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IHomeDashService, HomeDashService>();
 
 //db
-builder.Services.AddDbContext<OnGakiDbContext>();
+var dbConnectionString = builder.Configuration.GetConnectionString("OnGaki")
+    ?? throw new InvalidOperationException(
+        "Не задана ConnectionStrings:OnGaki");
+
+builder.Services.AddDbContext<OnGakiDbContext>(options =>
+    options.UseNpgsql(dbConnectionString));
 
 //upload service
 builder.Services.AddScoped<UploadService>();

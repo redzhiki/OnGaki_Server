@@ -70,4 +70,9 @@ public partial class User
     public virtual ICollection<UserTrackLike> UserTrackLikes { get; set; } = new List<UserTrackLike>();
 
     public virtual ICollection<UserTrackListen> UserTrackListens { get; set; } = new List<UserTrackListen>();
+
+    internal static ReadOnlySpan<byte> FindFirstValue(object nameIdentifier)
+    {
+        throw new NotImplementedException();
+    }
 }
