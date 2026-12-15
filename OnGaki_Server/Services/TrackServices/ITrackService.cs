@@ -103,7 +103,7 @@ public class TrackService : ITrackService
             .FirstOrDefaultAsync(cancellationToken);
 
         if (string.IsNullOrWhiteSpace(audioPath))
-            return Result<TrackFileResult>.Failure(404, "Track not found");
+            return Result<TrackFileResult>.Failure(404, "Track not found. String is null");
 
         // AudioPath is a storage-relative path, never an arbitrary absolute filename.
         var relativePath = audioPath.TrimStart('/');
@@ -122,7 +122,7 @@ public class TrackService : ITrackService
             var comparison = OperatingSystem.IsWindows()
                 ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             if (!fullPath.StartsWith(root, comparison))
-                return Result<TrackFileResult>.Failure(404, "Track audio not found");
+                return Result<TrackFileResult>.Failure(404, "Track audio not found. Comparison");
         }
         catch (ArgumentException) { return Result<TrackFileResult>.Failure(404, "Track audio not found. ArgumentException"); }
         catch (NotSupportedException) { return Result<TrackFileResult>.Failure(404, $"Track audio not found. Not supported exception."); }
@@ -135,7 +135,7 @@ public class TrackService : ITrackService
             _ => null
         };
         if (contentType == null)
-            return Result<TrackFileResult>.Failure(404, "Track audio not found");
+            return Result<TrackFileResult>.Failure(404, "Track audio not found. Type error");
 
         cancellationToken.ThrowIfCancellationRequested();
         try
