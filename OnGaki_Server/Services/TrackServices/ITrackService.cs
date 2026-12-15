@@ -109,7 +109,7 @@ public class TrackService : ITrackService
         var relativePath = audioPath.TrimStart('/');
         if (!relativePath.StartsWith("uploads/tracks/", StringComparison.Ordinal)
             && !relativePath.StartsWith("App_Data/tracks/", StringComparison.Ordinal))
-            return Result<TrackFileResult>.Failure(404, "Track audio not found");
+            return Result<TrackFileResult>.Failure(404, "Track audio not found. non absolute path");
 
         string fullPath;
         try
@@ -124,9 +124,9 @@ public class TrackService : ITrackService
             if (!fullPath.StartsWith(root, comparison))
                 return Result<TrackFileResult>.Failure(404, "Track audio not found");
         }
-        catch (ArgumentException) { return Result<TrackFileResult>.Failure(404, "Track audio not found"); }
-        catch (NotSupportedException) { return Result<TrackFileResult>.Failure(404, "Track audio not found"); }
-        catch (PathTooLongException) { return Result<TrackFileResult>.Failure(404, "Track audio not found"); }
+        catch (ArgumentException) { return Result<TrackFileResult>.Failure(404, "Track audio not found. ArgumentException"); }
+        catch (NotSupportedException) { return Result<TrackFileResult>.Failure(404, $"Track audio not found. Not supported exception."); }
+        catch (PathTooLongException) { return Result<TrackFileResult>.Failure(404, "Track audio not found. PathTooLongException"); }
 
         var contentType = Path.GetExtension(fullPath).ToLowerInvariant() switch
         {
@@ -145,8 +145,8 @@ public class TrackService : ITrackService
                 FileShare.Read, bufferSize: 65536, options: FileOptions.Asynchronous);
             return Result<TrackFileResult>.Success(new TrackFileResult(stream, contentType));
         }
-        catch (FileNotFoundException) { return Result<TrackFileResult>.Failure(404, "Track audio not found"); }
-        catch (DirectoryNotFoundException) { return Result<TrackFileResult>.Failure(404, "Track audio not found"); }
+        catch (FileNotFoundException) { return Result<TrackFileResult>.Failure(404, "Track audio not found. FileNotFoundException"); }
+        catch (DirectoryNotFoundException) { return Result<TrackFileResult>.Failure(404, "Track audio not found. DirectoryNotFoundException"); }
     }
 
     public async Task<Result<List<TrackItemModel>>> SearchTracksAsync(string searchTerm, User user, CancellationToken cancellationToken)
